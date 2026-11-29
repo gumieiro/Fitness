@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fitness</title>
+<meta name="theme-color" content="#0c0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fitness">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0c0c0e;--card:#151518;--card2:#1c1c20;--line:rgba(255,255,255,.1);--txt:#f3f3f5;--mut:#8d8d96;
+--pink:#f2a7c6;--mint:#8fe0c0;--violet:#b890f5;--sand:#f3bd8e;--green:#7be08f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg)}
+body{font-family:"Inter","SF Pro Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--txt);font-size:15px}
+#root{max-width:440px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 110px}
+h1{margin:0;font-size:22px;font-weight:700}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 16px}
+.hd b{display:block;font-size:16px;font-weight:700}
+.hd .st{font-size:14px;color:var(--green)}
+.hd .st.off{color:var(--mut)}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#1a1a1d;background:linear-gradient(135deg,var(--pink),var(--violet));cursor:pointer}
+.sec{font-size:14px;color:var(--mut);margin:6px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+.pill{font-size:11px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);cursor:pointer}
+.pill.ok{color:var(--green);border-color:rgba(123,224,143,.4)}
+.pill.warn{color:var(--sand);border-color:rgba(243,189,142,.45)}
+.fc{background:var(--card);border-radius:24px;padding:16px;margin-bottom:12px;border:1.5px solid transparent;cursor:pointer}
+.fc.sel{border-color:rgba(255,255,255,.55)}
+.fc .top{display:flex;justify-content:space-between;align-items:center;padding:6px 4px 14px}
+.fc .t{font-size:16px;font-weight:600;color:var(--a)}
+.fc .l{font-size:14px;color:#b9b9c1;margin-top:3px}
+.win{background:color-mix(in srgb,var(--a) 13%,#151518);border-radius:16px;padding:14px}
+.win .r{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;color:var(--a);margin-bottom:12px}
+.win .r svg{width:16px;height:16px;stroke:var(--a);fill:none;stroke-width:2;stroke-linejoin:round}
+.bar{height:7px;border-radius:7px;background:color-mix(in srgb,var(--a) 20%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;background:var(--a);transition:width .4s}
+.win .m{font-size:12px;color:var(--mut);margin-top:8px}
+.card{background:var(--card);border-radius:24px;padding:18px;margin-bottom:12px}
+.card h2{margin:0 0 14px;font-size:15px;font-weight:600}
+.donut{position:relative;width:100%;max-width:280px;margin:2px auto 0}
+.donut svg{width:100%;height:auto;display:block}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.center .lv{font-size:44px;font-weight:700;line-height:1}
+.center .lv small{font-size:20px;color:var(--mut);font-weight:600}
+.center .lb{font-size:12px;color:var(--mut);margin-top:6px}
+.legend{margin-top:16px;display:grid;gap:10px}
+.legend div{display:flex;align-items:center;gap:10px;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.legend .n{flex:1;font-weight:600}
+.legend .v{color:var(--mut);font-size:13px}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--card2);color:#cfcfd6}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.big{font-size:34px;font-weight:700;line-height:1}
+.mut{color:var(--mut);font-size:13px}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 6px}
+input,textarea{width:100%;background:var(--card2);border:1.5px solid transparent;border-radius:14px;color:var(--txt);padding:13px;font-size:16px;font-family:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--a,var(--pink))}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;min-height:260px}
+button{font-family:inherit;border:0;border-radius:14px;padding:14px 16px;font-weight:700;font-size:14px;color:#1a1a1d;background:var(--a,var(--pink));cursor:pointer;width:100%}
+button.ghost{background:var(--card2);color:var(--txt)}
+button.sm{width:auto;padding:9px 14px;font-size:12px}
+button.danger{background:rgba(255,90,110,.15);color:#ff9aa8}
+.stack{display:grid;gap:10px}
+.ex{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.ex:first-child{border:0;padding:0;margin:0}
+.ex .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ex .head b{font-weight:600}
+.done{color:var(--mint);font-size:12px;font-weight:700}
+.list .it{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px;gap:8px}
+.list .it:first-child{border:0}
+.x{background:none;color:#ff9aa8;width:auto;padding:2px 8px;font-size:18px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(12,12,14,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav div{display:flex;width:100%;max-width:440px;gap:4px}
+nav a{flex:1;text-align:center;font-size:11px;padding:10px 0;border-radius:14px;color:var(--mut);cursor:pointer;font-weight:600}
+nav a.on{color:var(--txt);background:var(--card2)}
+#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-150%);transition:transform .35s;background:#222226;border:1px solid var(--line);padding:12px 18px;border-radius:16px;font-size:14px;font-weight:600;z-index:10;max-width:90vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+.empty{text-align:center;color:var(--mut);font-size:14px;padding:6px 0}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- MEMÓRIA: este JSON é reescrito pelo próprio app dentro deste arquivo -->
+<script type="application/json" id="app-data">{
+ "v": 2,
+ "updatedAt": 0,
+ "settings": {"name": "Jason", "cardioGoalMin": 30, "paceBase": 600, "paceStep": 30, "maxLevel": 4},
+ "exercises": [
+  {"id": "ex1", "name": "Supino máquina", "startW": 20, "goalW": 60, "active": true},
+  {"id": "ex2", "name": "Leg press", "startW": 40, "goalW": 120, "active": true},
+  {"id": "ex3", "name": "Puxada alta", "startW": 25, "goalW": 65, "active": true}
+ ],
+ "sets": [],
+ "cardio": []
+}</script>
+
+<script>
+(function(){
+const COLS=['#f2a7c6','#8fe0c0','#b890f5','#f3bd8e'];
+const PINK=COLS[0],MINT=COLS[1];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtPace=s=>{if(!isFinite(s))return '--';const t=Math.round(s);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const fmtW=n=>String(Math.round(n*2)/2).replace('.',',');
+const dShort=d=>d.slice(8)+'/'+d.slice(5,7);
+
+/* ---------- estado ---------- */
+const DEF={name:'Jason',cardioGoalMin:30,paceBase:600,paceStep:30,maxLevel:4};
+let state=loadState();
+let tab='home',fh=null,dirty=false,fileStatus='none',installEv=null;
+const HOSTED=/^https?:$/.test(location.protocol);
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function loadState(){
+  let d=JSON.parse($('#app-data').textContent);
+  try{const b=JSON.parse(localStorage.getItem('vicefit_backup')||'null');if(b&&b.updatedAt>(d.updatedAt||0))d=b}catch(e){}
+  d.settings=Object.assign({},DEF,d.settings||{});
+  return d;
+}
+
+/* ---------- persistência no próprio HTML ---------- */
+function serialize(){
+  const clone=document.documentElement.cloneNode(true);
+  clone.querySelector('#root').innerHTML='';
+  clone.querySelector('#app-data').textContent=JSON.stringify(state,null,1).replace(/</g,'\\u003c');
+  return '<!DOCTYPE html>\n'+clone.outerHTML;
+}
+const idb={
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('vicefit',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async get(k){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}},
+  async set(k,v){try{const db=await this.open();return await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res()})}catch(e){}}
+};
+async function writeToFile(){
+  if(!fh)return false;
+  try{
+    if(await fh.queryPermission({mode:'readwrite'})!=='granted'){fileStatus='perm';return false}
+    const w=await fh.createWritable();await w.write(serialize());await w.close();
+    fileStatus='ok';dirty=false;return true;
+  }catch(e){fileStatus='err';return false}
+}
+async function commit(){
+  state.updatedAt=Date.now();
+  try{localStorage.setItem('vicefit_backup',JSON.stringify(state))}catch(e){}
+  dirty=true;await writeToFile();render();
+}
+async function linkFile(){
+  if(!window.showOpenFilePicker){toast('Este navegador não grava em arquivo. Use Chrome/Edge no computador ou "Baixar cópia".');return}
+  try{
+    const [h]=await showOpenFilePicker({types:[{description:'HTML',accept:{'text/html':['.html','.htm']}}]});
+    const t=await (await h.getFile()).text();
+    if(!t.includes('id="app-data"')){toast('Esse não é o arquivo do app.');return}
+    if(await h.requestPermission({mode:'readwrite'})!=='granted')return;
+    fh=h;await idb.set('fh',h);dirty=true;await writeToFile();render();toast(fileStatus==='ok'?'Arquivo vinculado e salvo':'Não consegui gravar');
+  }catch(e){}
+}
+function download(){
+  const b=new Blob([serialize()],{type:'text/html'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='fitness.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ---------- níveis ---------- */
+const ML=()=>Math.max(2,state.settings.maxLevel|0||4);
+const activeEx=()=>state.exercises.filter(e=>e.active);
+function exStats(e){
+  const ws=state.sets.filter(s=>s.ex===e.id).map(s=>s.w);
+  const cur=ws.length?Math.max(e.startW,...ws):e.startW;
+  const span=e.goalW-e.startW, prog=span>0?(cur-e.startW)/span:0, M=ML();
+  const level=clamp(1+Math.floor(clamp(prog,0,1)*(M-1)+1e-9),1,M);
+  const nextW=level<M?e.startW+(level/(M-1))*span:e.goalW;
+  return {cur,prog,level,nextW};
+}
+function strength(){
+  const a=activeEx();
+  if(!a.length)return{level:1,prog:0};
+  const st=a.map(exStats);
+  return{level:clamp(Math.round(st.reduce((s,x)=>s+x.level,0)/a.length),1,ML()),prog:st.reduce((s,x)=>s+clamp(x.prog,0,1),0)/a.length};
+}
+function cardioStats(){
+  const {paceBase:base,paceStep:step}=state.settings,M=ML();
+  const paces=state.cardio.filter(c=>c.km>0&&c.min>0).map(c=>c.min*60/c.km);
+  const best=paces.length?Math.min(...paces):null;
+  const x=best==null?0:Math.max(0,(base-best)/step);
+  const level=clamp(1+Math.floor(x+1e-9),1,M);
+  return{best,level,prog:clamp(x/(M-1),0,1),nextPace:level<M?base-level*step:null};
+}
+const cardioToday=()=>state.cardio.filter(c=>c.date===today()).reduce((s,c)=>s+c.min,0);
+const doneToday=()=>{const s=new Set(state.sets.filter(x=>x.date===today()).map(x=>x.ex));return activeEx().filter(e=>s.has(e.id))};
+
+/* ---------- componentes ---------- */
+const ICON={
+ heart:'<path d="M12 20.5l-1.2-1.1C5.9 15 3 12.3 3 9a4.5 4.5 0 0 1 4.5-4.5c1.7 0 3.4.8 4.5 2.2 1.1-1.4 2.8-2.2 4.5-2.2A4.5 4.5 0 0 1 21 9c0 3.3-2.9 6-7.8 10.4z" fill="currentColor"/>',
+ bolt:'<path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z" fill="currentColor"/>',
+ glass:'<path d="M6 3h12M6 21h12M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+};
+function ring(frac,color,icon){
+  const r=22,c=2*Math.PI*r,len=c*0.82; // anel aberto
+  return `<svg width="58" height="58" viewBox="0 0 58 58" style="color:${color}"><circle cx="29" cy="29" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${len} ${c}" transform="rotate(-100 29 29)"/>
+  <circle cx="29" cy="29" r="${r}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(len*clamp(frac,0.001,1)).toFixed(1)} ${c}" transform="rotate(-100 29 29)"/>
+  <g transform="translate(17 17) scale(1)">${ICON[icon].replace('<path','<path transform="translate(0 0)"')}</g></svg>`;
+}
+function fitCard(title,level,frac,color,icon,tabId,pct,label,sub,sel){
+  const done=pct>=100;
+  return `<div class="fc ${sel?'sel':''}" style="--a:${color}" data-act="tab" data-id="${tabId}">
+   <div class="top"><div><div class="t">${title}</div><div class="l">Nível ${level}/${ML()}</div></div>${ring(frac,color,icon)}</div>
+   <div class="win"><div class="r"><span>${label}</span><svg viewBox="0 0 24 24">${done?ICON.check:ICON.glass}</svg></div>
+   <div class="bar"><i style="width:${clamp(pct,0,100)}%"></i></div><div class="m">${sub}</div></div></div>`;
+}
+function arc(cx,cy,r,a0,a1){
+  const p=a=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  const [x0,y0]=p(a0),[x1,y1]=p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${(a1-a0)>Math.PI?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function donutHTML(){
+  const ex=activeEx(),n=Math.max(ex.length,1),gap=0.2,span=2*Math.PI/n,R=96;
+  let svg='';
+  if(!ex.length)svg+=`<circle cx="110" cy="110" r="${R}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>`;
+  ex.forEach((e,i)=>{
+    const a0=-Math.PI/2+i*span+gap/2,a1=-Math.PI/2+(i+1)*span-gap/2,c=COLS[i%4],pr=clamp(exStats(e).prog,0,1);
+    svg+=`<path d="${arc(110,110,R,a0,a1)}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4" stroke-linecap="round"/>`;
+    if(pr>0.005)svg+=`<path d="${arc(110,110,R,a0,a0+(a1-a0)*pr)}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
+  });
+  const s=strength();
+  return `<div class="donut"><svg viewBox="0 0 220 220">${svg}</svg>
+  <div class="center"><div class="lv">${s.level}<small>/${ML()}</small></div><div class="lb">${Math.round(s.prog*100)}% da meta</div></div></div>
+  <div class="legend">${ex.map((e,i)=>{const t=exStats(e);return `<div><span class="dot" style="background:${COLS[i%4]}"></span><span class="n">${esc(e.name)}</span><span class="v">${fmtW(t.cur)}/${fmtW(e.goalW)} kg</span><span class="tag">${t.level}/${ML()}</span></div>`}).join('')||'<div class="empty">Cadastre de 3 a 4 exercícios na aba Exerc.</div>'}</div>`;
+}
+function statusPill(){
+  if(HOSTED)return installEv?`<span class="pill warn" data-act="install">Instalar app</span>`:`<span class="pill ok">Salvo no dispositivo</span>`;
+  if(!window.showOpenFilePicker)return `<span class="pill warn" data-act="tab" data-id="dados">Salvo no navegador</span>`;
+  if(!fh)return `<span class="pill warn" data-act="tab" data-id="dados">Vincular arquivo</span>`;
+  if(dirty||fileStatus!=='ok')return `<span class="pill warn" data-act="savenow">Pendente · gravar</span>`;
+  return `<span class="pill ok">Salvo no arquivo</span>`;
+}
+
+/* ---------- telas ---------- */
+function vHome(){
+  const c=cardioStats(),s=strength(),goal=state.settings.cardioGoalMin,t=cardioToday();
+  const ex=activeEx(),dn=doneToday().length;
+  const stPct=ex.length?dn/ex.length*100:0,cdPct=t/goal*100;
+  const healthy=(ex.length&&dn===ex.length)||t>=goal;
+  const nm=state.settings.name||'Você';
+  return `<div class="hd"><div><b>${esc(nm)}</b><span class="st ${healthy?'':'off'}">${healthy?'Saudável':'Em repouso'}</span></div><div class="av" data-act="tab" data-id="dados">${esc(nm[0].toUpperCase())}</div></div>
+  <div class="sec"><span>Fitness</span>${statusPill()}</div>
+  ${fitCard('Treino de musculação',s.level,s.prog,PINK,'heart','treino',stPct,'Janela de treino',ex.length?`${dn} de ${ex.length} exercícios hoje`:'Sem exercícios ativos',true)}
+  ${fitCard('Treino de cardio',c.level,c.prog,MINT,'bolt','cardio',cdPct,'Janela de treino',t>=goal?'Meta diária batida':`${Math.round(t)}/${goal} min · faltam ${Math.ceil(goal-t)}`,false)}
+  <div class="sec"><span>Musculação</span></div>
+  <div class="card">${donutHTML()}</div>`;
+}
+function vTreino(){
+  const ex=activeEx();
+  if(!ex.length)return `<div class="hd"><h1>Musculação</h1></div><div class="card empty">Cadastre exercícios na aba Exerc.</div>`;
+  return `<div class="hd"><h1>Musculação</h1></div><div class="card">`+ex.map((e,i)=>{
+    const s=exStats(e),last=state.sets.filter(x=>x.ex===e.id).slice(-1)[0],td=state.sets.filter(x=>x.ex===e.id&&x.date===today());
+    return `<div class="ex" style="--a:${COLS[i%4]}"><div class="head"><b style="color:${COLS[i%4]}">${esc(e.name)}</b><span class="tag">Nível ${s.level}/${ML()}</span></div>
+    <div class="mut" style="margin-bottom:12px">Recorde ${fmtW(s.cur)} kg · ${s.level<ML()?'próximo nível em '+fmtW(s.nextW)+' kg':'nível máximo'} · meta ${fmtW(e.goalW)} kg</div>
+    <div class="row"><div><label>Peso (kg)</label><input id="w-${e.id}" type="number" inputmode="decimal" step="0.5" value="${last?last.w:e.startW}"></div>
+    <div><label>Reps</label><input id="r-${e.id}" type="number" inputmode="numeric" value="${last?last.reps:8}"></div></div>
+    <button style="margin-top:12px" data-act="set" data-id="${e.id}">Registrar série</button>
+    ${td.length?`<div class="list" style="margin-top:8px">${td.map(x=>`<div class="it"><span>${fmtW(x.w)} kg × ${x.reps}</span><button class="x" data-act="delset" data-id="${x.id}">×</button></div>`).join('')}</div>`:''}</div>`;
+  }).join('')+`</div>`;
+}
+function vCardio(){
+  const c=cardioStats(),goal=state.settings.cardioGoalMin,t=cardioToday();
+  const hist=state.cardio.slice().reverse().slice(0,10);
+  return `<div class="hd"><h1>Cardio</h1></div>
+  <div class="card" style="--a:${MINT}"><div class="row"><div><div class="big">${c.level}<span class="mut" style="font-size:18px">/${ML()}</span></div><div class="mut" style="margin-top:6px">Nível</div></div><div><div class="big" style="font-size:30px">${c.best?fmtPace(c.best):'--'}</div><div class="mut" style="margin-top:6px">Melhor pace /km</div></div></div>
+  <div class="bar" style="margin-top:14px;--a:${MINT}"><i style="width:${c.prog*100}%"></i></div>
+  <div class="mut" style="margin-top:8px">${c.nextPace?`Para o nível ${c.level+1}: pace de ${fmtPace(c.nextPace)}/km ou menos`:'Nível máximo atingido'}</div></div>
+  <div class="card" style="--a:${MINT}"><h2>Registrar · meta ${goal} min/dia (hoje ${Math.round(t)})</h2><div class="row"><div><label>Distância (km)</label><input id="c-km" type="number" inputmode="decimal" step="0.01" oninput="window.__pp()"></div>
+  <div><label>Tempo (min)</label><input id="c-min" type="number" inputmode="decimal" step="0.1" oninput="window.__pp()"></div></div>
+  <div class="mut" id="c-pace" style="margin:12px 0">Pace: --</div><button data-act="cardio">Registrar cardio</button></div>
+  <div class="card"><h2>Histórico</h2><div class="list">${hist.map(x=>`<div class="it"><span>${dShort(x.date)} · ${x.km} km · ${x.min} min</span><span>${fmtPace(x.min*60/x.km)}/km <button class="x" data-act="delcardio" data-id="${x.id}">×</button></span></div>`).join('')||'<div class="empty">Nada registrado ainda</div>'}</div></div>`;
+}
+function vExerc(){
+  return `<div class="hd"><h1>Exercícios</h1></div>
+  <div class="card"><h2>Novo exercício</h2><div class="stack"><div><label>Nome</label><input id="n-name" placeholder="Ex.: Cadeira extensora"></div>
+  <div class="row"><div><label>Peso inicial (kg)</label><input id="n-start" type="number" inputmode="decimal" step="0.5"></div><div><label>Peso final / meta (kg)</label><input id="n-goal" type="number" inputmode="decimal" step="0.5"></div></div>
+  <button data-act="addex">Cadastrar</button><div class="mut">Ativos: ${activeEx().length}/4 (o treino do dia usa de 3 a 4)</div></div></div>
+  <div class="card">${state.exercises.map(e=>`<div class="ex"><div class="head"><b>${esc(e.name)}</b><span class="tag">${e.active?'Ativo':'Inativo'}</span></div>
+  <div class="row"><div><label>Inicial</label><input id="s-${e.id}" type="number" inputmode="decimal" step="0.5" value="${e.startW}"></div><div><label>Final</label><input id="g-${e.id}" type="number" inputmode="decimal" step="0.5" value="${e.goalW}"></div></div>
+  <div class="row" style="margin-top:12px"><button class="sm" data-act="exsave" data-id="${e.id}">Salvar</button><button class="sm ghost" data-act="extoggle" data-id="${e.id}">${e.active?'Desativar':'Ativar'}</button><button class="sm danger" data-act="exdel" data-id="${e.id}">Excluir</button></div></div>`).join('')||'<div class="empty">Nenhum exercício</div>'}</div>`;
+}
+function vDados(){
+  if(HOSTED){
+    const inst=STANDALONE?'App instalado.':installEv?'':(IOS?'No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".':'Para instalar, use o menu do navegador (Instalar app / Adicionar à tela inicial).');
+    return `<div class="hd"><h1>Dados</h1></div>
+    <div class="card"><h2>Armazenamento</h2><div class="mut" style="margin-bottom:12px">Os dados ficam salvos neste dispositivo, mesmo offline. Faça backup de vez em quando: limpar os dados do navegador apaga tudo. ${inst}</div><div class="stack">
+    ${installEv?'<button data-act="install">Instalar app</button>':''}<button class="ghost" data-act="export">Exportar backup (.json)</button><button class="ghost" data-act="import">Importar backup (.json)</button><input id="imp" type="file" accept=".json,application/json" style="display:none"></div></div>`+vDadosRest();
+  }
+  const st=!window.showOpenFilePicker?'Este navegador não permite gravar direto no arquivo. Os dados ficam no navegador; use "Baixar cópia" para gerar um HTML atualizado.':
+    fh?(dirty?'Arquivo vinculado, mas há alterações pendentes.':'Arquivo vinculado: cada alteração reescreve o próprio HTML.'):'Escolha este mesmo arquivo HTML uma vez para o app passar a se reescrever sozinho.';
+  return `<div class="hd"><h1>Dados</h1></div>
+  <div class="card"><h2>Persistência</h2><div class="mut" style="margin-bottom:12px">${st}</div><div class="stack">
+  <button data-act="link">Vincular arquivo HTML</button><button class="ghost" data-act="savenow">Gravar agora</button><button class="ghost" data-act="download">Baixar cópia do HTML</button></div></div>`+vDadosRest();
+}
+function vDadosRest(){
+  const s=state.settings;
+  return `<div class="card"><h2>Configurações</h2><div class="stack"><div><label>Nome</label><input id="cfg-name" value="${esc(s.name)}"></div>
+  <div class="row"><div><label>Meta diária de cardio (min)</label><input id="cfg-goal" type="number" value="${s.cardioGoalMin}"></div><div><label>Nível máximo</label><input id="cfg-max" type="number" value="${s.maxLevel}"></div></div>
+  <div class="row"><div><label>Pace do nível 1 (min/km)</label><input id="cfg-base" type="number" step="0.25" value="${s.paceBase/60}"></div><div><label>Segundos por nível</label><input id="cfg-step" type="number" value="${s.paceStep}"></div></div>
+  <button data-act="cfg">Salvar configurações</button></div></div>
+  <div class="card"><h2>Memória (JSON)</h2><textarea id="json" spellcheck="false">${esc(JSON.stringify(state,null,1))}</textarea>
+  <div class="stack" style="margin-top:12px"><button data-act="applyjson">Aplicar JSON</button><button class="danger" data-act="reset">Apagar tudo</button></div></div>`;
+}
+const VIEWS={home:vHome,treino:vTreino,cardio:vCardio,exerc:vExerc,dados:vDados};
+const NAV=[['home','Início'],['treino','Força'],['cardio','Cardio'],['exerc','Exerc.'],['dados','Dados']];
+function render(){
+  $('#view').innerHTML=VIEWS[tab]();
+  $('#nav').innerHTML='<div>'+NAV.map(([k,l])=>`<a class="${tab===k?'on':''}" data-act="tab" data-id="${k}">${l}</a>`).join('')+'</div>';
+}
+let tt;function toast(m){if(!m)return;const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800)}
+window.__pp=()=>{const km=parseFloat($('#c-km').value),mn=parseFloat($('#c-min').value);$('#c-pace').textContent='Pace: '+(km>0&&mn>0?fmtPace(mn*60/km)+' /km':'--')};
+
+/* ---------- ações ---------- */
+const num=id=>parseFloat(String($(id).value).replace(',','.'));
+async function onAct(b){
+  const a=b.dataset.act,id=b.dataset.id;
+  if(a==='tab'){tab=id;render();window.scrollTo(0,0);return}
+  if(fh&&dirty){try{if(await fh.queryPermission({mode:'readwrite'})!=='granted')await fh.requestPermission({mode:'readwrite'})}catch(e){}}
+  if(a==='install'){if(installEv){installEv.prompt();await installEv.userChoice;installEv=null;render()}return}
+  if(a==='export'){const bl=new Blob([JSON.stringify(state,null,1)],{type:'application/json'});const l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='fitness-backup-'+today()+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),2000);return toast('Backup baixado')}
+  if(a==='import'){$('#imp').click();return}
+  if(a==='link')return linkFile();
+  if(a==='download')return download();
+  if(a==='savenow'){dirty=true;const ok=await writeToFile();render();toast(ok?'Gravado no arquivo':(fh?'Permissão negada':'Vincule o arquivo primeiro'));return}
+  if(a==='set'){
+    const e=state.exercises.find(x=>x.id===id),w=num('#w-'+id),r=parseInt($('#r-'+id).value);
+    if(!(w>0)||!(r>0))return toast('Informe peso e reps');
+    const before=exStats(e);
+    state.sets.push({id:uid(),ex:id,date:today(),w,reps:r});
+    const after=exStats(e);
+    await commit();
+    toast(after.level>before.level?`Nível ${after.level}/${ML()} · ${e.name}`:(w>before.cur?'Novo recorde · '+fmtW(w)+' kg':'Série registrada'));
+    return;
+  }
+  if(a==='delset'){state.sets=state.sets.filter(x=>x.id!==id);return commit()}
+  if(a==='cardio'){
+    const km=num('#c-km'),mn=num('#c-min');
+    if(!(km>0)||!(mn>0))return toast('Informe km e minutos');
+    const before=cardioStats().level;
+    state.cardio.push({id:uid(),date:today(),km,min:mn});
+    const after=cardioStats().level;
+    await commit();toast(after>before?`Cardio nível ${after}/${ML()}`:'Cardio registrado');return;
+  }
+  if(a==='delcardio'){state.cardio=state.cardio.filter(x=>x.id!==id);return commit()}
+  if(a==='addex'){
+    const name=$('#n-name').value.trim(),s=num('#n-start'),g=num('#n-goal');
+    if(!name||!(s>=0)||!(g>s))return toast('Nome, peso inicial e final (maior que o inicial)');
+    state.exercises.push({id:uid(),name,startW:s,goalW:g,active:activeEx().length<4});
+    await commit();toast('Exercício cadastrado');return;
+  }
+  if(a==='exsave'){
+    const e=state.exercises.find(x=>x.id===id),s=num('#s-'+id),g=num('#g-'+id);
+    if(!(s>=0)||!(g>s))return toast('Peso final deve ser maior que o inicial');
+    e.startW=s;e.goalW=g;await commit();toast('Salvo');return;
+  }
+  if(a==='extoggle'){
+    const e=state.exercises.find(x=>x.id===id);
+    if(!e.active&&activeEx().length>=4)return toast('Máximo de 4 exercícios ativos');
+    e.active=!e.active;return commit();
+  }
+  if(a==='exdel'){
+    if(!confirm('Excluir exercício e todas as séries dele?'))return;
+    state.exercises=state.exercises.filter(x=>x.id!==id);state.sets=state.sets.filter(x=>x.ex!==id);return commit();
+  }
+  if(a==='cfg'){
+    const g=num('#cfg-goal'),bs=num('#cfg-base'),st=num('#cfg-step'),mx=parseInt($('#cfg-max').value),nm=$('#cfg-name').value.trim();
+    if(!(g>0)||!(bs>0)||!(st>0)||!(mx>=2))return toast('Valores inválidos');
+    state.settings={name:nm||'Jason',cardioGoalMin:g,paceBase:Math.round(bs*60),paceStep:st,maxLevel:mx};await commit();toast('Configurações salvas');return;
+  }
+  if(a==='applyjson'){
+    try{
+      const j=JSON.parse($('#json').value);
+      if(!j||!Array.isArray(j.exercises)||!Array.isArray(j.sets)||!Array.isArray(j.cardio)||!j.settings)throw 0;
+      j.settings=Object.assign({},DEF,j.settings);state=j;await commit();toast('JSON aplicado');
+    }catch(e){toast('JSON inválido')}
+    return;
+  }
+  if(a==='reset'){
+    if(!confirm('Apagar todos os dados (exercícios, séries e cardio)?'))return;
+    state={v:2,updatedAt:0,settings:state.settings,exercises:[],sets:[],cardio:[]};await commit();toast('Tudo apagado');
+  }
+}
+
+/* ---------- init ---------- */
+$('#root').innerHTML='<main id="view"></main><nav id="nav"></nav><div id="toast"></div>';
+$('#root').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)onAct(b)});
+$('#root').addEventListener('change',e=>{
+  if(e.target.id!=='imp'||!e.target.files[0])return;
+  const r=new FileReader();r.onload=async()=>{try{
+    const j=JSON.parse(r.result);if(!j||!Array.isArray(j.exercises)||!Array.isArray(j.sets)||!Array.isArray(j.cardio)||!j.settings)throw 0;
+    j.settings=Object.assign({},DEF,j.settings);state=j;await commit();toast('Backup importado')}catch(err){toast('Arquivo inválido')}};
+  r.readAsText(e.target.files[0]);
+});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;render()});
+window.addEventListener('appinstalled',()=>{installEv=null;render()});
+if(HOSTED){
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+render();
+(async()=>{if(HOSTED)return;const h=await idb.get('fh');if(h){fh=h;fileStatus='perm';dirty=true;render()}})();
+})();
+</script>
+</body>
+</html>
