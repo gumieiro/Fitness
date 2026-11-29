@@ -90,31 +90,34 @@ nav a.on{color:var(--txt);background:var(--card2)}
 <script type="application/json" id="app-data">{
  "v": 2,
  "updatedAt": 0,
- "settings": {"name": "Jason", "cardioGoalMin": 30, "paceBase": 600, "paceStep": 30, "maxLevel": 4},
+ "settings": {"name": "Jason", "cardioGoalMin": 30, "speedStart": 5, "speedGoal": 10, "maxLevel": 4, "kcalGoal": 500},
  "exercises": [
   {"id": "ex1", "name": "Supino máquina", "startW": 20, "goalW": 60, "active": true},
   {"id": "ex2", "name": "Leg press", "startW": 40, "goalW": 120, "active": true},
   {"id": "ex3", "name": "Puxada alta", "startW": 25, "goalW": 65, "active": true}
  ],
  "sets": [],
- "cardio": []
+ "cardio": [],
+ "kcal": [],
+ "goalLog": []
 }</script>
 
 <script>
 (function(){
 const COLS=['#f2a7c6','#8fe0c0','#b890f5','#f3bd8e'];
-const PINK=COLS[0],MINT=COLS[1];
+const PINK=COLS[0],MINT=COLS[1],SAND=COLS[3];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtPace=s=>{if(!isFinite(s))return '--';const t=Math.round(s);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
-const fmtW=n=>String(Math.round(n*2)/2).replace('.',',');
+const fmtW=n=>String(Math.round(n*100)/100).replace('.',',');
 const dShort=d=>d.slice(8)+'/'+d.slice(5,7);
 
 /* ---------- estado ---------- */
-const DEF={name:'Jason',cardioGoalMin:30,paceBase:600,paceStep:30,maxLevel:4};
+const DEF={name:'Jason',cardioGoalMin:30,speedStart:5,speedGoal:10,maxLevel:4,kcalGoal:500};
+function norm(j){j.settings=Object.assign({},DEF,j.settings||{});j.kcal=j.kcal||[];j.goalLog=j.goalLog||[];return j}
 let state=loadState();
 let tab='home',fh=null,dirty=false,fileStatus='none',installEv=null;
 const HOSTED=/^https?:$/.test(location.protocol);
@@ -123,8 +126,7 @@ const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.sta
 function loadState(){
   let d=JSON.parse($('#app-data').textContent);
   try{const b=JSON.parse(localStorage.getItem('vicefit_backup')||'null');if(b&&b.updatedAt>(d.updatedAt||0))d=b}catch(e){}
-  d.settings=Object.assign({},DEF,d.settings||{});
-  return d;
+  return norm(d);
 }
 
 /* ---------- persistência no próprio HTML ---------- */
@@ -170,27 +172,36 @@ function download(){
 /* ---------- níveis ---------- */
 const ML=()=>Math.max(2,state.settings.maxLevel|0||4);
 const activeEx=()=>state.exercises.filter(e=>e.active);
+// p = progresso total 0..1 (0 = peso inicial, 1 = meta). Cada nível ocupa 1/M do caminho.
+function lvl(p){
+  const M=ML(),q=clamp(p,0,1),level=clamp(1+Math.floor(q*M+1e-9),1,M);
+  const frac=q>=1?1:clamp(q*M-(level-1),0,1); // anel: avanço dentro do nível atual
+  return{level,frac};
+}
 function exStats(e){
   const ws=state.sets.filter(s=>s.ex===e.id).map(s=>s.w);
   const cur=ws.length?Math.max(e.startW,...ws):e.startW;
-  const span=e.goalW-e.startW, prog=span>0?(cur-e.startW)/span:0, M=ML();
-  const level=clamp(1+Math.floor(clamp(prog,0,1)*(M-1)+1e-9),1,M);
-  const nextW=level<M?e.startW+(level/(M-1))*span:e.goalW;
-  return {cur,prog,level,nextW};
+  const span=e.goalW-e.startW,M=ML(),prog=span>0?clamp((cur-e.startW)/span,0,1):0;
+  const {level,frac}=lvl(prog);
+  return{cur,prog,level,frac,lo:e.startW+(level-1)/M*span,hi:e.startW+level/M*span};
 }
 function strength(){
+  // O nível geral só sobe quando TODOS os exercícios ativos chegam ao nível seguinte (vale o menor nível).
   const a=activeEx();
-  if(!a.length)return{level:1,prog:0};
-  const st=a.map(exStats);
-  return{level:clamp(Math.round(st.reduce((s,x)=>s+x.level,0)/a.length),1,ML()),prog:st.reduce((s,x)=>s+clamp(x.prog,0,1),0)/a.length};
+  if(!a.length)return{level:1,prog:0,frac:0};
+  const st=a.map(exStats),level=Math.min(...st.map(x=>x.level));
+  const frac=st.reduce((s,x)=>s+(x.level>level?1:x.frac),0)/st.length; // quem já passou conta como cheio
+  return{level,frac,prog:st.reduce((s,x)=>s+x.prog,0)/st.length,
+    waiting:st.filter(x=>x.level>level||x.frac>=1).length,total:st.length};
 }
+const speedOf=c=>c.km/(c.min/60);
 function cardioStats(){
-  const {paceBase:base,paceStep:step}=state.settings,M=ML();
-  const paces=state.cardio.filter(c=>c.km>0&&c.min>0).map(c=>c.min*60/c.km);
-  const best=paces.length?Math.min(...paces):null;
-  const x=best==null?0:Math.max(0,(base-best)/step);
-  const level=clamp(1+Math.floor(x+1e-9),1,M);
-  return{best,level,prog:clamp(x/(M-1),0,1),nextPace:level<M?base-level*step:null};
+  const {speedStart:a,speedGoal:g}=state.settings,M=ML(),span=g-a;
+  const sp=state.cardio.filter(c=>c.km>0&&c.min>0).map(speedOf);
+  const best=sp.length?Math.max(a,...sp):a;
+  const prog=span>0?clamp((best-a)/span,0,1):0;
+  const {level,frac}=lvl(prog);
+  return{best,level,frac,lo:a+(level-1)/M*span,hi:a+level/M*span,done:prog>=1};
 }
 const cardioToday=()=>state.cardio.filter(c=>c.date===today()).reduce((s,c)=>s+c.min,0);
 const doneToday=()=>{const s=new Set(state.sets.filter(x=>x.date===today()).map(x=>x.ex));return activeEx().filter(e=>s.has(e.id))};
@@ -200,6 +211,7 @@ const ICON={
  heart:'<path d="M12 20.5l-1.2-1.1C5.9 15 3 12.3 3 9a4.5 4.5 0 0 1 4.5-4.5c1.7 0 3.4.8 4.5 2.2 1.1-1.4 2.8-2.2 4.5-2.2A4.5 4.5 0 0 1 21 9c0 3.3-2.9 6-7.8 10.4z" fill="currentColor"/>',
  bolt:'<path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z" fill="currentColor"/>',
  glass:'<path d="M6 3h12M6 21h12M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4"/>',
+ flame:'<path d="M12 2c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.3C10.3 7.5 10.7 4.5 12 2z" fill="currentColor"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
 };
 function ring(frac,color,icon){
@@ -208,10 +220,10 @@ function ring(frac,color,icon){
   <circle cx="29" cy="29" r="${r}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(len*clamp(frac,0.001,1)).toFixed(1)} ${c}" transform="rotate(-100 29 29)"/>
   <g transform="translate(17 17) scale(1)">${ICON[icon].replace('<path','<path transform="translate(0 0)"')}</g></svg>`;
 }
-function fitCard(title,level,frac,color,icon,tabId,pct,label,sub,sel){
+function fitCard(title,level,frac,color,icon,tabId,pct,label,sub,sel,lvText){
   const done=pct>=100;
   return `<div class="fc ${sel?'sel':''}" style="--a:${color}" data-act="tab" data-id="${tabId}">
-   <div class="top"><div><div class="t">${title}</div><div class="l">Nível ${level}/${ML()}</div></div>${ring(frac,color,icon)}</div>
+   <div class="top"><div><div class="t">${title}</div><div class="l">${lvText||('Nível '+level+'/'+ML())}</div></div>${ring(frac,color,icon)}</div>
    <div class="win"><div class="r"><span>${label}</span><svg viewBox="0 0 24 24">${done?ICON.check:ICON.glass}</svg></div>
    <div class="bar"><i style="width:${clamp(pct,0,100)}%"></i></div><div class="m">${sub}</div></div></div>`;
 }
@@ -225,14 +237,68 @@ function donutHTML(){
   let svg='';
   if(!ex.length)svg+=`<circle cx="110" cy="110" r="${R}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>`;
   ex.forEach((e,i)=>{
-    const a0=-Math.PI/2+i*span+gap/2,a1=-Math.PI/2+(i+1)*span-gap/2,c=COLS[i%4],pr=clamp(exStats(e).prog,0,1);
+    const a0=-Math.PI/2+i*span+gap/2,a1=-Math.PI/2+(i+1)*span-gap/2,c=COLS[i%4],pr=exStats(e).frac;
     svg+=`<path d="${arc(110,110,R,a0,a1)}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4" stroke-linecap="round"/>`;
     if(pr>0.005)svg+=`<path d="${arc(110,110,R,a0,a0+(a1-a0)*pr)}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
   });
   const s=strength();
   return `<div class="donut"><svg viewBox="0 0 220 220">${svg}</svg>
   <div class="center"><div class="lv">${s.level}<small>/${ML()}</small></div><div class="lb">${Math.round(s.prog*100)}% da meta</div></div></div>
-  <div class="legend">${ex.map((e,i)=>{const t=exStats(e);return `<div><span class="dot" style="background:${COLS[i%4]}"></span><span class="n">${esc(e.name)}</span><span class="v">${fmtW(t.cur)}/${fmtW(e.goalW)} kg</span><span class="tag">${t.level}/${ML()}</span></div>`}).join('')||'<div class="empty">Cadastre de 3 a 4 exercícios na aba Exerc.</div>'}</div>`;
+  <div class="legend">${ex.map((e,i)=>{const t=exStats(e);return `<div><span class="dot" style="background:${COLS[i%4]}"></span><span class="n">${esc(e.name)}</span><span class="v">${fmtW(t.cur)} kg${t.frac<1?' → '+fmtW(t.hi):''}</span><span class="tag">Nível ${t.level}/${ML()}</span></div>`}).join('')||'<div class="empty">Cadastre de 3 a 4 exercícios na aba Exerc.</div>'}</div>`;
+}
+/* ---------- calorias ---------- */
+const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const daysBack=n=>{const d=new Date();d.setDate(d.getDate()-n);return dstr(d)};
+const kcalOn=d=>state.kcal.filter(k=>k.date===d).reduce((s,k)=>s+k.kcal,0);
+function goalFor(d){
+  let g=null,best='';
+  for(const e of state.goalLog){if(e.from<=d&&e.from>=best){best=e.from;g=e.goal}}
+  if(g!=null)return g;
+  const f=state.goalLog.slice().sort((a,b)=>a.from<b.from?-1:1)[0];
+  return f?f.goal:state.settings.kcalGoal;
+}
+const firstDay=()=>{const a=[...state.kcal,...state.sets,...state.cardio].map(x=>x.date).filter(Boolean).sort();return a.length?a[0]:today()};
+function kcalStats(n=14){
+  const first=firstDay(),days=[];
+  for(let i=n-1;i>=0;i--){const d=daysBack(i),k=kcalOn(d),g=goalFor(d);days.push({d,k,g,hit:g>0&&k>=g,today:i===0,pre:d<first})}
+  const tg=goalFor(today());let streak=0;
+  for(let i=(kcalOn(today())>=tg&&tg>0)?0:1;i<400;i++){const d=daysBack(i),g=goalFor(d);if(d>=first&&g>0&&kcalOn(d)>=g)streak++;else break}
+  const counted=days.filter(x=>!x.pre);
+  return{days,hits:counted.filter(x=>x.hit).length,total:counted.length,streak};
+}
+function kcalDonut(){
+  const t=kcalOn(today()),g=goalFor(today()),fr=g>0?clamp(t/g,0,1):0,n=4,span=2*Math.PI/n,gap=0.2,R=96,col=t>=g&&g>0?MINT:SAND;
+  let svg='';
+  for(let i=0;i<n;i++){
+    const a0=-Math.PI/2+i*span+gap/2,a1=-Math.PI/2+(i+1)*span-gap/2,pr=clamp(fr*n-i,0,1);
+    svg+=`<path d="${arc(110,110,R,a0,a1)}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4" stroke-linecap="round"/>`;
+    if(pr>0.005)svg+=`<path d="${arc(110,110,R,a0,a0+(a1-a0)*pr)}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
+  }
+  return `<div class="donut"><svg viewBox="0 0 220 220">${svg}</svg><div class="center"><div class="lv">${Math.round(t)}<small>/${g}</small></div><div class="lb">${t>=g&&g>0?'Meta batida ✓':'faltam '+Math.ceil(g-t)+' kcal'}</div></div></div>`;
+}
+function kcalChartHTML(){
+  const st=kcalStats(),days=st.days,n=days.length,W=320,top=8,bot=118,bw=W/n,mx=Math.max(1,...days.map(x=>Math.max(x.k,x.g)))*1.12;
+  const y=v=>bot-(v/mx)*(bot-top);
+  let g='';
+  days.forEach((x,i)=>{
+    const cx=i*bw+bw/2,w=bw*0.56;
+    if(x.pre)g+=`<rect x="${cx-w/2}" y="${bot-3}" width="${w}" height="3" rx="1.5" fill="rgba(255,255,255,.1)"/>`;
+    else{const h=Math.max(3,bot-y(x.k));g+=`<rect data-act="day" data-id="${x.d}" x="${cx-w/2}" y="${bot-h}" width="${w}" height="${h}" rx="${w/2.4}" fill="${x.hit?MINT:(x.today?SAND:PINK)}" opacity="${x.hit||x.today?1:.7}"/>`}
+    g+=`<line x1="${cx-bw*.42}" x2="${cx+bw*.42}" y1="${y(x.g)}" y2="${y(x.g)}" stroke="rgba(255,255,255,.6)" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+    g+=`<text x="${cx}" y="136" text-anchor="middle" font-size="9" fill="${x.today?'#fff':'#8d8d96'}">${x.d.slice(8)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} 144" style="width:100%;height:auto;display:block">${g}</svg>
+  <div class="legend" style="grid-template-columns:repeat(3,auto);justify-content:space-between;margin-top:12px"><div style="font-size:12px"><span class="dot" style="background:${MINT}"></span>Batida</div><div style="font-size:12px"><span class="dot" style="background:${PINK};opacity:.7"></span>Não batida</div><div style="font-size:12px"><span class="dot" style="background:${SAND}"></span>Hoje</div></div>
+  <div class="mut" style="margin-top:12px">Meta batida em <b style="color:var(--txt)">${st.hits}</b> de ${st.total} dias · sequência de <b style="color:var(--txt)">${st.streak}</b> ${st.streak===1?'dia':'dias'}. Toque numa barra para ver o dia. A linha tracejada é a meta.</div>`;
+}
+function vKcal(){
+  const ent=state.kcal.filter(k=>k.date===today()).slice().reverse();
+  return `<div class="hd"><h1>Calorias</h1></div>
+  <div class="card">${kcalDonut()}</div>
+  <div class="card" style="--a:${SAND}"><h2>Registrar gasto</h2><div class="row"><div><label>Calorias (kcal)</label><input id="k-val" type="number" inputmode="numeric"></div><div><label>Atividade (opcional)</label><input id="k-note" placeholder="Ex.: Esteira"></div></div>
+  <button style="margin-top:12px" data-act="addkcal">Registrar gasto</button>
+  ${ent.length?`<div class="list" style="margin-top:8px">${ent.map(k=>`<div class="it"><span>${Math.round(k.kcal)} kcal${k.note?' · '+esc(k.note):''}</span><button class="x" data-act="delkcal" data-id="${k.id}">×</button></div>`).join('')}</div>`:''}</div>
+  <div class="card"><h2>Últimos 14 dias</h2>${kcalChartHTML()}</div>`;
 }
 function statusPill(){
   if(HOSTED)return installEv?`<span class="pill warn" data-act="install">Instalar app</span>`:`<span class="pill ok">Salvo no dispositivo</span>`;
@@ -243,6 +309,10 @@ function statusPill(){
 }
 
 /* ---------- telas ---------- */
+function kcalFit(){
+  const t=kcalOn(today()),g=goalFor(today()),pct=g>0?t/g*100:0;
+  return fitCard('Gasto calórico',0,clamp(pct/100,0,1),SAND,'flame','kcal',pct,'Meta de hoje',t>=g?'Meta batida ✓':`${Math.round(t)}/${g} kcal · faltam ${Math.ceil(g-t)}`,false,`Meta ${g} kcal`);
+}
 function vHome(){
   const c=cardioStats(),s=strength(),goal=state.settings.cardioGoalMin,t=cardioToday();
   const ex=activeEx(),dn=doneToday().length;
@@ -251,10 +321,13 @@ function vHome(){
   const nm=state.settings.name||'Você';
   return `<div class="hd"><div><b>${esc(nm)}</b><span class="st ${healthy?'':'off'}">${healthy?'Saudável':'Em repouso'}</span></div><div class="av" data-act="tab" data-id="dados">${esc(nm[0].toUpperCase())}</div></div>
   <div class="sec"><span>Fitness</span>${statusPill()}</div>
-  ${fitCard('Treino de musculação',s.level,s.prog,PINK,'heart','treino',stPct,'Janela de treino',ex.length?`${dn} de ${ex.length} exercícios hoje`:'Sem exercícios ativos',true)}
-  ${fitCard('Treino de cardio',c.level,c.prog,MINT,'bolt','cardio',cdPct,'Janela de treino',t>=goal?'Meta diária batida':`${Math.round(t)}/${goal} min · faltam ${Math.ceil(goal-t)}`,false)}
+  ${fitCard('Treino de musculação',s.level,s.frac,PINK,'heart','treino',stPct,'Janela de treino',ex.length?`${dn} de ${ex.length} exercícios hoje`:'Sem exercícios ativos',true)}
+  ${fitCard('Treino de cardio',c.level,c.frac,MINT,'bolt','cardio',cdPct,'Janela de treino',t>=goal?'Meta diária batida':`${Math.round(t)}/${goal} min · faltam ${Math.ceil(goal-t)}`,false)}
+  ${kcalFit()}
   <div class="sec"><span>Musculação</span></div>
-  <div class="card">${donutHTML()}</div>`;
+  <div class="card">${donutHTML()}</div>
+  <div class="sec"><span>Calorias · 14 dias</span></div>
+  <div class="card">${kcalChartHTML()}</div>`;
 }
 function vTreino(){
   const ex=activeEx();
@@ -262,7 +335,8 @@ function vTreino(){
   return `<div class="hd"><h1>Musculação</h1></div><div class="card">`+ex.map((e,i)=>{
     const s=exStats(e),last=state.sets.filter(x=>x.ex===e.id).slice(-1)[0],td=state.sets.filter(x=>x.ex===e.id&&x.date===today());
     return `<div class="ex" style="--a:${COLS[i%4]}"><div class="head"><b style="color:${COLS[i%4]}">${esc(e.name)}</b><span class="tag">Nível ${s.level}/${ML()}</span></div>
-    <div class="mut" style="margin-bottom:12px">Recorde ${fmtW(s.cur)} kg · ${s.level<ML()?'próximo nível em '+fmtW(s.nextW)+' kg':'nível máximo'} · meta ${fmtW(e.goalW)} kg</div>
+    <div class="bar" style="margin:2px 0 6px"><i style="width:${s.frac*100}%"></i></div>
+    <div class="mut" style="display:flex;justify-content:space-between;margin-bottom:12px"><span>${fmtW(s.lo)} kg</span><span>${s.frac>=1&&s.level>=ML()?'Meta atingida':'Recorde '+fmtW(s.cur)+' kg'}</span><span>${fmtW(s.hi)} kg</span></div>
     <div class="row"><div><label>Peso (kg)</label><input id="w-${e.id}" type="number" inputmode="decimal" step="0.5" value="${last?last.w:e.startW}"></div>
     <div><label>Reps</label><input id="r-${e.id}" type="number" inputmode="numeric" value="${last?last.reps:8}"></div></div>
     <button style="margin-top:12px" data-act="set" data-id="${e.id}">Registrar série</button>
@@ -273,13 +347,14 @@ function vCardio(){
   const c=cardioStats(),goal=state.settings.cardioGoalMin,t=cardioToday();
   const hist=state.cardio.slice().reverse().slice(0,10);
   return `<div class="hd"><h1>Cardio</h1></div>
-  <div class="card" style="--a:${MINT}"><div class="row"><div><div class="big">${c.level}<span class="mut" style="font-size:18px">/${ML()}</span></div><div class="mut" style="margin-top:6px">Nível</div></div><div><div class="big" style="font-size:30px">${c.best?fmtPace(c.best):'--'}</div><div class="mut" style="margin-top:6px">Melhor pace /km</div></div></div>
-  <div class="bar" style="margin-top:14px;--a:${MINT}"><i style="width:${c.prog*100}%"></i></div>
-  <div class="mut" style="margin-top:8px">${c.nextPace?`Para o nível ${c.level+1}: pace de ${fmtPace(c.nextPace)}/km ou menos`:'Nível máximo atingido'}</div></div>
+  <div class="card" style="--a:${MINT}"><div class="row"><div><div class="big">${c.level}<span class="mut" style="font-size:18px">/${ML()}</span></div><div class="mut" style="margin-top:6px">Nível</div></div><div><div class="big" style="font-size:30px">${fmtW(c.best)}</div><div class="mut" style="margin-top:6px">Melhor velocidade (km/h)</div></div></div>
+  <div class="bar" style="margin-top:14px;--a:${MINT}"><i style="width:${c.frac*100}%"></i></div>
+  <div class="mut" style="display:flex;justify-content:space-between;margin-top:8px"><span>${fmtW(c.lo)} km/h</span><span>${c.done?'Meta atingida':'Nível '+(c.level+1)+' em '+fmtW(c.hi)+' km/h'}</span><span>${fmtW(c.hi)} km/h</span></div></div>
   <div class="card" style="--a:${MINT}"><h2>Registrar · meta ${goal} min/dia (hoje ${Math.round(t)})</h2><div class="row"><div><label>Distância (km)</label><input id="c-km" type="number" inputmode="decimal" step="0.01" oninput="window.__pp()"></div>
   <div><label>Tempo (min)</label><input id="c-min" type="number" inputmode="decimal" step="0.1" oninput="window.__pp()"></div></div>
-  <div class="mut" id="c-pace" style="margin:12px 0">Pace: --</div><button data-act="cardio">Registrar cardio</button></div>
-  <div class="card"><h2>Histórico</h2><div class="list">${hist.map(x=>`<div class="it"><span>${dShort(x.date)} · ${x.km} km · ${x.min} min</span><span>${fmtPace(x.min*60/x.km)}/km <button class="x" data-act="delcardio" data-id="${x.id}">×</button></span></div>`).join('')||'<div class="empty">Nada registrado ainda</div>'}</div></div>`;
+  <div style="margin-top:10px"><label>Calorias gastas (opcional, soma na meta diária)</label><input id="c-kcal" type="number" inputmode="numeric"></div>
+  <div class="mut" id="c-pace" style="margin:12px 0">Velocidade: --</div><button data-act="cardio">Registrar cardio</button></div>
+  <div class="card"><h2>Histórico</h2><div class="list">${hist.map(x=>`<div class="it"><span>${dShort(x.date)} · ${x.km} km · ${x.min} min</span><span>${fmtW(speedOf(x))} km/h <button class="x" data-act="delcardio" data-id="${x.id}">×</button></span></div>`).join('')||'<div class="empty">Nada registrado ainda</div>'}</div></div>`;
 }
 function vExerc(){
   return `<div class="hd"><h1>Exercícios</h1></div>
@@ -305,27 +380,28 @@ function vDados(){
 }
 function vDadosRest(){
   const s=state.settings;
-  return `<div class="card"><h2>Configurações</h2><div class="stack"><div><label>Nome</label><input id="cfg-name" value="${esc(s.name)}"></div>
+  return `<div class="card"><h2>Configurações</h2><div class="stack"><div><label>Nome</label><input id="cfg-name" value="${esc(s.name)}"></div><div><label>Meta diária de calorias a gastar (kcal)</label><input id="cfg-kcal" type="number" inputmode="numeric" value="${s.kcalGoal}"></div>
   <div class="row"><div><label>Meta diária de cardio (min)</label><input id="cfg-goal" type="number" value="${s.cardioGoalMin}"></div><div><label>Nível máximo</label><input id="cfg-max" type="number" value="${s.maxLevel}"></div></div>
-  <div class="row"><div><label>Pace do nível 1 (min/km)</label><input id="cfg-base" type="number" step="0.25" value="${s.paceBase/60}"></div><div><label>Segundos por nível</label><input id="cfg-step" type="number" value="${s.paceStep}"></div></div>
+  <div class="row"><div><label>Velocidade inicial (km/h)</label><input id="cfg-a" type="number" step="0.1" value="${s.speedStart}"></div><div><label>Velocidade meta (km/h)</label><input id="cfg-g" type="number" step="0.1" value="${s.speedGoal}"></div></div>
   <button data-act="cfg">Salvar configurações</button></div></div>
   <div class="card"><h2>Memória (JSON)</h2><textarea id="json" spellcheck="false">${esc(JSON.stringify(state,null,1))}</textarea>
   <div class="stack" style="margin-top:12px"><button data-act="applyjson">Aplicar JSON</button><button class="danger" data-act="reset">Apagar tudo</button></div></div>`;
 }
-const VIEWS={home:vHome,treino:vTreino,cardio:vCardio,exerc:vExerc,dados:vDados};
-const NAV=[['home','Início'],['treino','Força'],['cardio','Cardio'],['exerc','Exerc.'],['dados','Dados']];
+const VIEWS={home:vHome,treino:vTreino,cardio:vCardio,kcal:vKcal,exerc:vExerc,dados:vDados};
+const NAV=[['home','Início'],['treino','Força'],['cardio','Cardio'],['kcal','Kcal'],['exerc','Exerc.'],['dados','Dados']];
 function render(){
   $('#view').innerHTML=VIEWS[tab]();
   $('#nav').innerHTML='<div>'+NAV.map(([k,l])=>`<a class="${tab===k?'on':''}" data-act="tab" data-id="${k}">${l}</a>`).join('')+'</div>';
 }
 let tt;function toast(m){if(!m)return;const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800)}
-window.__pp=()=>{const km=parseFloat($('#c-km').value),mn=parseFloat($('#c-min').value);$('#c-pace').textContent='Pace: '+(km>0&&mn>0?fmtPace(mn*60/km)+' /km':'--')};
+window.__pp=()=>{const km=parseFloat($('#c-km').value),mn=parseFloat($('#c-min').value);$('#c-pace').textContent='Velocidade: '+(km>0&&mn>0?fmtW(km/(mn/60))+' km/h':'--')};
 
 /* ---------- ações ---------- */
 const num=id=>parseFloat(String($(id).value).replace(',','.'));
 async function onAct(b){
   const a=b.dataset.act,id=b.dataset.id;
   if(a==='tab'){tab=id;render();window.scrollTo(0,0);return}
+  if(a==='day'){const k=kcalOn(id),g=goalFor(id);return toast(`${dShort(id)} · ${Math.round(k)}/${g} kcal ${k>=g?'✓ meta batida':'✗ não batida'}`)}
   if(fh&&dirty){try{if(await fh.queryPermission({mode:'readwrite'})!=='granted')await fh.requestPermission({mode:'readwrite'})}catch(e){}}
   if(a==='install'){if(installEv){installEv.prompt();await installEv.userChoice;installEv=null;render()}return}
   if(a==='export'){const bl=new Blob([JSON.stringify(state,null,1)],{type:'application/json'});const l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='fitness-backup-'+today()+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),2000);return toast('Backup baixado')}
@@ -349,9 +425,18 @@ async function onAct(b){
     if(!(km>0)||!(mn>0))return toast('Informe km e minutos');
     const before=cardioStats().level;
     state.cardio.push({id:uid(),date:today(),km,min:mn});
+    const kc=num('#c-kcal');if(kc>0)state.kcal.push({id:uid(),date:today(),kcal:kc,note:'Cardio'});
     const after=cardioStats().level;
     await commit();toast(after>before?`Cardio nível ${after}/${ML()}`:'Cardio registrado');return;
   }
+  if(a==='addkcal'){
+    const v=num('#k-val'),note=$('#k-note').value.trim();
+    if(!(v>0))return toast('Informe as calorias');
+    const g=goalFor(today()),before=kcalOn(today());
+    state.kcal.push({id:uid(),date:today(),kcal:v,note});
+    await commit();toast(before<g&&before+v>=g?'Meta de calorias batida!':'Gasto registrado');return;
+  }
+  if(a==='delkcal'){state.kcal=state.kcal.filter(x=>x.id!==id);return commit()}
   if(a==='delcardio'){state.cardio=state.cardio.filter(x=>x.id!==id);return commit()}
   if(a==='addex'){
     const name=$('#n-name').value.trim(),s=num('#n-start'),g=num('#n-goal');
@@ -374,21 +459,22 @@ async function onAct(b){
     state.exercises=state.exercises.filter(x=>x.id!==id);state.sets=state.sets.filter(x=>x.ex!==id);return commit();
   }
   if(a==='cfg'){
-    const g=num('#cfg-goal'),bs=num('#cfg-base'),st=num('#cfg-step'),mx=parseInt($('#cfg-max').value),nm=$('#cfg-name').value.trim();
-    if(!(g>0)||!(bs>0)||!(st>0)||!(mx>=2))return toast('Valores inválidos');
-    state.settings={name:nm||'Jason',cardioGoalMin:g,paceBase:Math.round(bs*60),paceStep:st,maxLevel:mx};await commit();toast('Configurações salvas');return;
+    const g=num('#cfg-goal'),sa=num('#cfg-a'),sg=num('#cfg-g'),mx=parseInt($('#cfg-max').value),nm=$('#cfg-name').value.trim(),kg=num('#cfg-kcal');
+    if(!(g>0)||!(sa>0)||!(sg>sa)||!(mx>=2)||!(kg>0))return toast('Valores inválidos (meta deve ser maior que a inicial)');
+    if(kg!==state.settings.kcalGoal){if(!state.goalLog.length)state.goalLog.push({from:'2000-01-01',goal:state.settings.kcalGoal});state.goalLog.push({from:today(),goal:kg})}
+    state.settings={name:nm||'Jason',cardioGoalMin:g,speedStart:sa,speedGoal:sg,maxLevel:mx,kcalGoal:kg};await commit();toast('Configurações salvas');return;
   }
   if(a==='applyjson'){
     try{
       const j=JSON.parse($('#json').value);
       if(!j||!Array.isArray(j.exercises)||!Array.isArray(j.sets)||!Array.isArray(j.cardio)||!j.settings)throw 0;
-      j.settings=Object.assign({},DEF,j.settings);state=j;await commit();toast('JSON aplicado');
+      state=norm(j);await commit();toast('JSON aplicado');
     }catch(e){toast('JSON inválido')}
     return;
   }
   if(a==='reset'){
     if(!confirm('Apagar todos os dados (exercícios, séries e cardio)?'))return;
-    state={v:2,updatedAt:0,settings:state.settings,exercises:[],sets:[],cardio:[]};await commit();toast('Tudo apagado');
+    state={v:2,updatedAt:0,settings:state.settings,exercises:[],sets:[],cardio:[],kcal:[],goalLog:[]};await commit();toast('Tudo apagado');
   }
 }
 
@@ -399,7 +485,7 @@ $('#root').addEventListener('change',e=>{
   if(e.target.id!=='imp'||!e.target.files[0])return;
   const r=new FileReader();r.onload=async()=>{try{
     const j=JSON.parse(r.result);if(!j||!Array.isArray(j.exercises)||!Array.isArray(j.sets)||!Array.isArray(j.cardio)||!j.settings)throw 0;
-    j.settings=Object.assign({},DEF,j.settings);state=j;await commit();toast('Backup importado')}catch(err){toast('Arquivo inválido')}};
+    state=norm(j);await commit();toast('Backup importado')}catch(err){toast('Arquivo inválido')}};
   r.readAsText(e.target.files[0]);
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;render()});
